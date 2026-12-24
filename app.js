@@ -44,7 +44,7 @@ function timeLabel(seconds) {
   return Math.floor(seconds / 60) + ":" + Math.floor(seconds % 60).toString().padStart(2, "0");
 }
 function showView(view) {
-  ["home", "library", "search", "catalog", "ai", "recap", "playlist-detail"].forEach((name) => {
+  ["home", "library", "search", "catalog", "radio", "ai", "recap", "playlist-detail"].forEach((name) => {
     const el = $(name + "-view");
     if (el) el.classList.toggle("hidden", name !== view);
   });
@@ -56,6 +56,7 @@ function showView(view) {
   if (view === "library") { renderTracks(); renderPlaylists(); }
   if (view === "search" && $("search-input")) renderSearch($("search-input").value);
   if (view === "catalog") loadSonoraCatalog();
+  if (view === "radio") window.sonoraRadio?.load();
   if (view === "ai" && $("ai-input")) $("ai-input").focus();
   if (view === "recap") renderRecap();
   if (view === "playlist-detail") renderPlaylistDetail();
