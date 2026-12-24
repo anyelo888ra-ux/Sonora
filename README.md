@@ -13,7 +13,8 @@ La interfaz no requiere compilación. Para probar la función de IA se necesita 
 En Vercel abre **Project → Settings → Environment Variables** y crea:
 
 - `GEMINI_API_KEY`: tu clave de Google AI Studio. Solo la usa `api/ai.js` en el servidor; nunca la pongas en `app.js`, HTML, repositorio ni variables `NEXT_PUBLIC_`.
-- `SONORA_AI_MODEL` (opcional): modelo Gemini principal. Por defecto: `gemini-3.8-flash`.
+- `GROQ_API_KEY` (opcional): clave de GroqCloud para habilitar Llama y GPT-OSS en el selector de Sonora AI. Solo se usa en `api/ai.js`; no la publiques ni la pongas en variables `NEXT_PUBLIC_`.
+- `SONORA_AI_MODEL` ya no es necesario para elegir el modelo desde la interfaz. El selector permite `gemini-3.5-flash-lite`, `gemini-3.8-flash`, `llama-3.3-70b-versatile`, `llama-3.1-8b-instant` y `openai/gpt-oss-120b` (los modelos Groq requieren `GROQ_API_KEY`).
 - `SONORA_AI_FALLBACK_MODEL` (opcional): modelo alternativo para probar si el principal devuelve 429, 500 o 503.
 - `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_PROJECT_ID`, `FIREBASE_STORAGE_BUCKET`, `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_APP_ID` y opcionalmente `FIREBASE_MEASUREMENT_ID`: configuración pública de la aplicación web Firebase, servida mediante `/api/firebase-config`.
 
@@ -27,7 +28,7 @@ Después de guardar las variables, vuelve a desplegar el proyecto. No compartas 
 - Creación de playlists, añadir archivos locales y guardar enlaces oficiales de YouTube/Spotify.
 - Inicio de sesión con Google mediante Firebase Authentication y sincronización de metadatos de playlists mediante Cloud Firestore.
 - Vista inicial del catálogo propio, que muestra únicamente pistas publicadas en la colección `catalog` de Firestore.
-- Reintentos progresivos de Gemini y modelo alternativo opcional ante errores 429, 500 y 503.
+- Selector de proveedor/modelo entre Gemini y Groq. Los modelos disponibles dependen de las claves y del acceso habilitado en cada proveedor.
 - Sección de Sonora AI conectada a una función de servidor para Gemini.
 - Sección de créditos e inspiración visual.
 
@@ -35,9 +36,10 @@ Después de guardar las variables, vuelve a desplegar el proyecto. No compartas 
 
 - Los archivos locales se mantienen en memoria durante la sesión del navegador; no se suben a Sonora.
 - Las playlists se guardan localmente y, al iniciar sesión, se sincronizan con Firestore por usuario. Las referencias a archivos locales no sincronizan el audio; cada dispositivo debe importar sus propios archivos.
-- Los enlaces de YouTube y Spotify se reproducen con sus reproductores oficiales incrustados; no se extrae ni descarga su audio. El catálogo propio de Sonora todavía está pendiente de incorporar pistas con licencia.
+- Los enlaces de vídeos y playlists de YouTube y el contenido de Spotify se reproducen con sus reproductores oficiales incrustados; Sonora no descarga ni extrae audio de esas plataformas. Las exportaciones de playlists guardan metadatos y enlaces (JSON/CSV), no archivos de música. El catálogo propio de Sonora todavía está pendiente de incorporar pistas con licencia.
 - El catálogo Sonora requiere cargar metadatos y URLs HTTPS de audio autorizado en la colección `catalog`. No incluye música comercial de terceros.
-- La disponibilidad y el coste de Gemini dependen de tu proyecto y cuota de Google.
+- El límite actual de 20 créditos diarios de Sonora AI se cuenta en el navegador; no es todavía un límite seguro por cuenta y puede reiniciarse si se borran los datos locales. La disponibilidad y las cuotas dependen de cada proveedor.
+- Sonora Recap 2027 registra reproducciones iniciadas durante 2027 en el navegador y se desbloquea el 1 de enero de 2028. Los datos locales no se sincronizan entre dispositivos.
 
 ## Historia ficticia del universo Sonora
 
@@ -57,7 +59,7 @@ Después de guardar las variables, vuelve a desplegar el proyecto. No compartas 
 - `index.html` — interfaz
 - `styles.css` — estilos y HUD
 - `app.js` — reproductor, biblioteca, playlists, enlaces externos y chat
-- `api/ai.js` — endpoint servidor para Gemini
+- `api/ai.js` — endpoint servidor para Gemini y Groq
 - `assets/favicon.svg` — favicon
 
 ## Configuración de Firebase
