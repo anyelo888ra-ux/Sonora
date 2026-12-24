@@ -18,7 +18,7 @@
         currentUser = user || null;
         cloudReady = false;
         window.dispatchEvent(new CustomEvent("sonora:auth-state", { detail: user ? {
-          uid: user.uid, displayName: user.displayName, email: user.email, photoURL: user.photoURL
+          uid: user.uid, displayName: user.displayName, email: user.email, photoURL: user.photoURL, isAnonymous: user.isAnonymous
         } : null }));
         if (!user) return;
         try {
@@ -44,11 +44,41 @@
     }
   }
 
-  async function signIn() {
+  function ensureAuth() {
     if (!auth) throw new Error("Firebase no está disponible. Comprueba las variables de entorno y el despliegue.");
-    const provider = new window.firebase.auth.GoogleAuthProvider();
-    provider.setCustomParameters({ prompt: "select_account" });
-    await auth.signInWithPopup(provider);
+    return auth;
+  }
+
+  function oauthProvider(providerId) {
+    const firebaseAuth = window.firebase.auth;
+    if (providerId === "google") {
+      const provider = new firebaseAuth.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
+      return provider;
+    }
+    if (providerId === "github") return new firebaseAuth.GithubAuthProvider();
+    if (providerId === "facebook") return new firebaseAuth.FacebookAuthProvider();
+    if (providerId === "twitter") return new firebaseAuth.TwitterAuthProvider();
+    if (providerId === "yahoo") return new firebaseAuth.YahooAuthProvider();
+    const oauthIds = { apple: "apple.com", microsoft: "microsoft.com" };
+    if (oauthIds[providerId]) return new firebaseAuth.OAuthProvider(oauthIds[providerId]);
+    throw new Error("Proveedor no disponible en esta versión.");
+  }
+
+  async function signIn(providerId) {
+    await ensureAuth().signInWithPopup(oauthProvider(providerId));
+    document.getElementById("account-dialog")?.close();
+  }
+
+  async function signInEmail(email, password, createAccount) {
+    const service = ensureAuth();
+    if (createAccount) await service.createUserWithEmailAndPassword(email, password);
+    else await service.signInWithEmailAndPassword(email, password);
+    document.getElementById("account-dialog")?.close();
+  }
+
+  async function signInGuest() {
+    await ensureAuth().signInAnonymously();
     document.getElementById("account-dialog")?.close();
   }
 
@@ -83,6 +113,6 @@
     return snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
   }
 
-  window.sonoraCloud = { signIn, signOut, savePlaylists, getCatalog };
+  window.sonoraCloud = { signIn, signInEmail, signInGuest, signOut, savePlaylists, getCatalog };
   initialize();
 })();
