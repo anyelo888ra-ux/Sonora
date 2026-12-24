@@ -147,7 +147,7 @@ function exportPlaylist(format) {
   else { content = JSON.stringify({schema:"sonora-playlist-v1",exportedAt:new Date().toISOString(),playlist:{name:playlist.name,trackIds:playlist.trackIds.filter(item => item.type !== "local" || !item.url)}},null,2); mime = "application/json"; ext = "json"; }
   const url = URL.createObjectURL(new Blob([content],{type:mime})); const link=document.createElement("a"); link.href=url; link.download=playlist.name.replace(/[^a-z0-9_-]/gi,"-")+"."+ext; link.click(); URL.revokeObjectURL(url); toast("Playlist exportada como "+ext.toUpperCase());
 }
-function importPlaylistFile(file) { if(!file)return; const reader=new FileReader(); reader.onload=()=>{try{const data=JSON.parse(String(reader.result||"{}"));const src=data.playlist||data;if(!src||typeof src.name!=="string"||!Array.isArray(src.trackIds))throw new Error("Formato de playlist no válido.");const items=src.trackIds.filter(x=>x&&["youtube","spotify","catalog","local"].includes(x.type)&&typeof x.name==="string").map(x=>({...x,id:x.id||crypto.randomUUID?.()||String(Date.now()+Math.random()),url:undefined}));playlists.push({id:crypto.randomUUID?.()||String(Date.now()),name:src.name.slice(0,40),trackIds:items});savePlaylists();toast("Playlist importada. Los archivos locales deben reimportarse.");}catch(e){toast(e.message||"No se pudo importar la playlist.");}$("playlist-import-file").value="";};reader.readAsText(file);}
+function importPlaylistFile(file) { if(!file)return; const reader=new FileReader(); reader.onload=()=>{try{const data=JSON.parse(String(reader.result||"{}"));const src=data.playlist||data;if(!src||typeof src.name!=="string"||!Array.isArray(src.trackIds))throw new Error("Formato de playlist no válido.");const items=src.trackIds.filter(x=>x&&["youtube","youtube-playlist","spotify","catalog","local"].includes(x.type)&&typeof x.name==="string").map(x=>({...x,id:x.id||crypto.randomUUID?.()||String(Date.now()+Math.random()),url:undefined}));playlists.push({id:crypto.randomUUID?.()||String(Date.now()),name:src.name.slice(0,40),trackIds:items});savePlaylists();toast("Playlist importada. Los archivos locales deben reimportarse.");}catch(e){toast(e.message||"No se pudo importar la playlist.");}$("playlist-import-file").value="";};reader.readAsText(file);}
 function renderPlaylistDetail() {
   const playlist = playlists.find((item) => item.id === currentPlaylistId);
   if (!playlist) { showView("library"); return; }
@@ -267,7 +267,7 @@ function playPlaylistItem(index) {
   const playlist = playlists.find((item) => item.id === currentPlaylistId);
   const item = playlist?.trackIds[index];
   if (!item) return;
-  if (item.type === "youtube" || item.type === "youtube-playlist" || item.type === "spotify") { openExternalPlayer(item); return; }
+  if (item.type === "youtube" || item.type === "youtube-playlist" || item.type === "spotify") { openExternalPlayer(item); recordPlay(item); return; }
   const localIndex = tracks.findIndex((track) => track.id === item.id);
   if (localIndex < 0) { toast("Vuelve a importar ese archivo local para reproducirlo."); return; }
   playTrack(localIndex);
@@ -458,6 +458,8 @@ bind("progress", "input", (event) => {
 bind("volume", "input", (event) => { if (audio) audio.volume = Number(event.target.value); });
 if (audio) audio.volume = 0.8;
 bind("ai-model", "change", () => toast("Modelo seleccionado: " + $("ai-model").selectedOptions[0].text));
+bind("catalog-search","input",()=>{const term=$("catalog-search").value.trim().toLowerCase();document.querySelectorAll("#catalog-grid .catalog-track").forEach(card=>card.classList.toggle("hidden",!card.textContent.toLowerCase().includes(term)));});
+bind("catalog-add-link","click",()=>{if(!playlists.length){toast("Crea una playlist primero.");return;}const answer=prompt("¿A qué playlist quieres añadir el enlace?\n"+playlists.map((p,i)=>(i+1)+". "+p.name).join("\n"));if(answer===null)return;const pl=playlists[Number(answer)-1]||playlists.find(p=>p.name.toLowerCase()===answer.trim().toLowerCase());if(!pl){toast("No encontré esa playlist.");return;}const raw=prompt("Pega un enlace oficial de una canción o playlist de YouTube/Spotify:");if(!raw)return;const item=parseExternalLink(raw);if(!item){toast("Enlace no reconocido.");return;}if(!pl.trackIds.some(x=>x.id===item.id))pl.trackIds.push(item);savePlaylists();toast("Enlace añadido a "+pl.name);});
 updateAiCredits();
 bind("ai-form", "submit", (event) => {
   event.preventDefault();
