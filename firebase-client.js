@@ -17,6 +17,8 @@
       auth.onAuthStateChanged(async (user) => {
         currentUser = user || null;
         cloudReady = false;
+        if (user?.isAnonymous && !user.displayName) { const guestName = "sonora-guest-" + String(Math.floor(100000 + Math.random() * 900000)); try { await user.updateProfile({ displayName: guestName }); } catch (error) { console.warn("No se pudo guardar el nombre del invitado:", error); } }
+        if (user) { try { await db.collection("users").doc(user.uid).collection("sonora").doc("profile").set({ displayName: user.displayName || user.email || "Usuario Sonora", isAnonymous: !!user.isAnonymous, updatedAt: window.firebase.firestore.FieldValue.serverTimestamp() }, { merge: true }); } catch (error) { console.warn("No se pudo guardar el perfil Sonora:", error); } }
         window.dispatchEvent(new CustomEvent("sonora:auth-state", { detail: user ? {
           uid: user.uid, displayName: user.displayName, email: user.email, photoURL: user.photoURL, isAnonymous: user.isAnonymous
         } : null }));
