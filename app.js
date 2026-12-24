@@ -333,7 +333,7 @@ function renderArtistDetail() {
   }));
 }
 bind("artist-detail-back", "click", () => showView("catalog"));
-\nasync function loadSonoraCatalog() {
+async function loadSonoraCatalog() {
   const grid = $("catalog-grid");
   const status = $("catalog-status");
   if (!grid) return;
