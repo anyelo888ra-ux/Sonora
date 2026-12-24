@@ -34,7 +34,14 @@ Después de guardar las variables, vuelve a desplegar el proyecto. No compartas 
 - No se incluye un catálogo comercial de canciones. Usa audio propio o con permisos/licencias adecuados.
 - La disponibilidad y el coste de Gemini dependen de tu proyecto y cuota de Google.
 
-## Historia ficticia del universo Sonora\n\n- NEXUS.AI coordina el ecosistema de proyectos.\n- NEXUS-chan acompaña las sesiones y puede integrarse como compañera virtual.\n- Sonora AI es el espacio musical independiente.\n- DeepAI Fake es un personaje retirado de la historia tras su eliminación en la simulación.\n\n## Créditos e inspiración
+## Historia ficticia del universo Sonora
+
+- NEXUS.AI coordina el ecosistema de proyectos.
+- NEXUS-chan acompaña las sesiones y puede integrarse como compañera virtual.
+- Sonora AI es el espacio musical independiente.
+- DeepAI Fake es un personaje retirado de la historia tras su eliminación en la simulación.
+
+## Créditos e inspiración
 
 - Diseño, marca e implementación: Sonora AI.
 - Inspiración general de distribución y controles: Spotify Web Player. Sonora AI es independiente y no está afiliado, patrocinado ni respaldado por Spotify.
