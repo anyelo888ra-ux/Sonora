@@ -24,13 +24,13 @@
         try {
           const snapshot = await db.collection("users").doc(user.uid).collection("sonora").doc("data").get();
           const cloudPlaylists = snapshot.exists && Array.isArray(snapshot.data().playlists) ? snapshot.data().playlists : null;
+          cloudReady = true;
           if (cloudPlaylists) {
             window.dispatchEvent(new CustomEvent("sonora:cloud-playlists", { detail: cloudPlaylists }));
           } else {
             const local = JSON.parse(localStorage.getItem("sonora-playlists") || "[]");
             await savePlaylists(local);
           }
-          cloudReady = true;
         } catch (error) {
           console.error("Sonora Firestore load:", error);
           window.dispatchEvent(new CustomEvent("sonora:cloud-error", { detail: error.message }));
