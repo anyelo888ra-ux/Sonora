@@ -521,3 +521,5 @@ renderLibrary();
 renderTracks();
 renderPlaylists();
 renderRecap();
+let sonoraSecretBuffer="";
+document.addEventListener("keydown",event=>{if(event.target instanceof HTMLElement&&["INPUT","TEXTAREA","SELECT"].includes(event.target.tagName))return;if(event.ctrlKey||event.altKey||event.metaKey||event.key.length!==1)return;sonoraSecretBuffer=(sonoraSecretBuffer+event.key.toLowerCase()).slice(-6);if(sonoraSecretBuffer==="sonora"){document.documentElement.classList.add("sonora-secret");toast("✦ Easter egg desbloqueado: ¡el universo Sonora te escucha!");setTimeout(()=>document.documentElement.classList.remove("sonora-secret"),5000);sonoraSecretBuffer="";}});
