@@ -45,3 +45,5 @@
 .catalog-toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:15px 0 18px}.catalog-toolbar input{flex:1;min-width:220px;background:#111812;color:#fff;border:1px solid #39463b;border-radius:22px;padding:11px 15px;outline:0}.catalog-toolbar input:focus{border-color:var(--green)}@media(max-width:620px){.catalog-toolbar{align-items:stretch;flex-direction:column}}
 
 .sonora-secret .brand-mark i{animation:sonora-secret-pulse .45s ease-in-out 6 alternate;filter:drop-shadow(0 0 7px var(--green))}@keyframes sonora-secret-pulse{to{transform:scaleY(1.7);opacity:.55}}
+
+.sidebar-bottom .status-link{display:block;width:max-content;margin:9px 0 0 14px;color:var(--green);font-size:11px;font-weight:700;text-decoration:none}.sidebar-bottom .status-link:hover{text-decoration:underline;color:var(--green2)}
