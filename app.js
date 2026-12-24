@@ -1,4 +1,13 @@
 const $ = (id) => document.getElementById(id);
+function bind(id, event, handler) {
+  const element = $(id);
+  if (!element) {
+    console.warn("Sonora AI: no se encontró el elemento #" + id);
+    return null;
+  }
+  element.addEventListener(event, handler);
+  return element;
+}
 const audio = $("audio");
 const filesInput = $("audio-files");
 let tracks = [];
@@ -31,13 +40,13 @@ function showView(view) {
     const el = $(name + "-view");
     if (el) el.classList.toggle("hidden", name !== view);
   });
-  $("recent-section").classList.toggle("hidden", view !== "home");
+  const recentSection = $("recent-section");\n  if (recentSection) recentSection.classList.toggle("hidden", view !== "home");
   document.querySelectorAll(".nav-item").forEach((button) => {
     button.classList.toggle("active", button.dataset.view === view);
   });
   if (view === "library") { renderTracks(); renderPlaylists(); }
-  if (view === "search") renderSearch($("search-input").value);
-  if (view === "ai") $("ai-input").focus();
+  if (view === "search" && $("search-input")) renderSearch($("search-input").value);
+  if (view === "ai" && $("ai-input")) $("ai-input").focus();
   if (view === "playlist-detail") renderPlaylistDetail();
 }
 function addFiles(fileList) {
@@ -295,7 +304,7 @@ async function askSonora(message) {
       body: JSON.stringify({ message, history: chatHistory.slice(-10) })
     });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "No se pudo conectar con Sonora AI.");
+    if (!response.ok) throw new Error((data.error || "No se pudo conectar con Sonora AI.") + (data.details ? " · " + data.details : ""));
     pending.textContent = data.reply;
     chatHistory.push({ role: "user", text: message }, { role: "model", text: data.reply });
     chatHistory = chatHistory.slice(-12);
@@ -308,68 +317,70 @@ async function askSonora(message) {
   }
 }
 
-filesInput.addEventListener("change", (event) => addFiles(event.target.files));
+bind("audio-files", "change", (event) => addFiles(event.target.files));
 ["upload-top", "welcome-import", "card-import", "library-add"].forEach((id) => {
-  $(id).onclick = () => filesInput.click();
+  bind(id, "click", () => filesInput && filesInput.click());
 });
-$("new-playlist").onclick = $("card-playlist").onclick = $("playlist-add-inline").onclick = () => $("playlist-dialog").showModal();
-$("create-playlist").onclick = (event) => { event.preventDefault(); createPlaylist(); };
-$("playlist-form").addEventListener("submit", (event) => { event.preventDefault(); createPlaylist(); });
+["new-playlist", "card-playlist", "playlist-add-inline"].forEach((id) => {
+  bind(id, "click", () => $("playlist-dialog")?.showModal());
+});
+bind("create-playlist", "click", (event) => { event.preventDefault(); createPlaylist(); });
+bind("playlist-form", "submit", (event) => { event.preventDefault(); createPlaylist(); });
 document.querySelectorAll("[data-view]").forEach((button) => {
   button.addEventListener("click", () => showView(button.dataset.view));
 });
-$("see-library").onclick = () => showView("library");
-$("open-ai").onclick = $("card-ai").onclick = () => showView("ai");
-$("search-input").addEventListener("focus", () => showView("search"));
-$("search-input").addEventListener("input", (event) => { showView("search"); renderSearch(event.target.value); });
-$("playlist-back").onclick = () => showView("library");
-$("playlist-add-link").onclick = addExternalLink;
-$("close-external-player").onclick = () => {
-  $("external-player-wrap").classList.add("hidden");
-  $("external-player").innerHTML = "";
-};
-$("source-dialog-close").onclick = () => $("source-player-dialog").close();
-$("play").onclick = togglePlay;
-$("next").onclick = nextTrack;
-$("previous").onclick = previousTrack;
-$("like-button").onclick = () => {
+bind("see-library", "click", () => showView("library"));
+["open-ai", "card-ai"].forEach((id) => bind(id, "click", () => showView("ai")));
+bind("search-input", "focus", () => showView("search"));
+bind("search-input", "input", (event) => { showView("search"); renderSearch(event.target.value); });
+bind("playlist-back", "click", () => showView("library"));
+bind("playlist-add-link", "click", addExternalLink);
+bind("close-external-player", "click", () => {
+  $("external-player-wrap")?.classList.add("hidden");
+  if ($("external-player")) $("external-player").innerHTML = "";
+});
+bind("source-dialog-close", "click", () => $("source-player-dialog")?.close());
+bind("play", "click", togglePlay);
+bind("next", "click", nextTrack);
+bind("previous", "click", previousTrack);
+bind("like-button", "click", () => {
   if (currentIndex < 0) return;
   tracks[currentIndex].favorite = !tracks[currentIndex].favorite;
   $("like-button").textContent = tracks[currentIndex].favorite ? "♥" : "♡";
   $("like-button").classList.toggle("liked", tracks[currentIndex].favorite);
   toast("Favoritos actualizados");
-};
-$("shuffle").onclick = () => { shuffleOn = !shuffleOn; $("shuffle").classList.toggle("active", shuffleOn); };
-$("repeat").onclick = () => { repeatOn = !repeatOn; $("repeat").classList.toggle("active", repeatOn); };
-audio.addEventListener("play", updatePlayer);
-audio.addEventListener("pause", updatePlayer);
-audio.addEventListener("loadedmetadata", () => {
+});
+bind("shuffle", "click", () => { shuffleOn = !shuffleOn; $("shuffle")?.classList.toggle("active", shuffleOn); });
+bind("repeat", "click", () => { repeatOn = !repeatOn; $("repeat")?.classList.toggle("active", repeatOn); });
+bind("audio", "play", updatePlayer);
+bind("audio", "pause", updatePlayer);
+bind("audio", "loadedmetadata", () => {
   if (currentIndex >= 0) { tracks[currentIndex].duration = audio.duration; renderTracks(); }
-  $("duration").textContent = timeLabel(audio.duration);
+  if ($("duration")) $("duration").textContent = timeLabel(audio.duration);
 });
-audio.addEventListener("timeupdate", () => {
-  $("current-time").textContent = timeLabel(audio.currentTime);
-  $("progress").value = audio.duration ? audio.currentTime / audio.duration * 100 : 0;
+bind("audio", "timeupdate", () => {
+  if ($("current-time")) $("current-time").textContent = timeLabel(audio.currentTime);
+  if ($("progress")) $("progress").value = audio.duration ? audio.currentTime / audio.duration * 100 : 0;
 });
-audio.addEventListener("ended", () => {
+bind("audio", "ended", () => {
   if (repeatOn && currentIndex >= 0) { audio.currentTime = 0; audio.play(); }
   else nextTrack();
 });
-$("progress").oninput = (event) => {
-  if (audio.duration) audio.currentTime = audio.duration * Number(event.target.value) / 100;
-};
-$("volume").oninput = (event) => { audio.volume = Number(event.target.value); };
-audio.volume = 0.8;
-$("ai-form").addEventListener("submit", (event) => {
+bind("progress", "input", (event) => {
+  if (audio?.duration) audio.currentTime = audio.duration * Number(event.target.value) / 100;
+});
+bind("volume", "input", (event) => { if (audio) audio.volume = Number(event.target.value); });
+if (audio) audio.volume = 0.8;
+bind("ai-form", "submit", (event) => {
   event.preventDefault();
   const input = $("ai-input");
-  const message = input.value.trim();
+  const message = input?.value.trim();
   if (!message) return;
   input.value = "";
   askSonora(message);
 });
-$("back").onclick = () => showView("home");
-$("forward").onclick = () => showView("library");
+bind("back", "click", () => showView("home"));
+bind("forward", "click", () => showView("library"));
 renderLibrary();
 renderTracks();
 renderPlaylists();
