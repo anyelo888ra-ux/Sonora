@@ -22,7 +22,9 @@ export default async function handler(req, res) {
     .map(item => ({ role: item.role, parts: [{ text: item.text.slice(0, 1500) }] }));
   contents.push({ role: "user", parts: [{ text: message }] });
 
-  const primaryModel = (process.env.SONORA_AI_MODEL || "gemini-3.8-flash").replace(/^models\//, "");
+  const allowedModels = new Set(["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro"]);
+  const requestedModel = typeof req.body?.model === "string" ? req.body.model : "";
+  const primaryModel = allowedModels.has(requestedModel) ? requestedModel : (process.env.SONORA_AI_MODEL || "gemini-2.5-flash").replace(/^models\//, "");
   const fallbackModel = (process.env.SONORA_AI_FALLBACK_MODEL || "").replace(/^models\//, "");
   const requestBody = {
     systemInstruction: {
