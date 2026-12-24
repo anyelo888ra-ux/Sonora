@@ -138,7 +138,7 @@ function renderPlaylists() {
 function exportPlaylist(format) {
   const playlist = playlists.find(item => item.id === currentPlaylistId); if (!playlist) return;
   let content, mime, ext;
-  if (format === "csv") { const rows = [["name","artist","type","url"], ...playlist.trackIds.map(item => [item.name || "",item.artist || "",item.type || "",item.type === "youtube" && item.videoId ? "https://www.youtube.com/watch?v=" + item.videoId : item.embedUrl || ""])]; content = rows.map(row => row.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(",")).join("\\n"); mime = "text/csv;charset=utf-8"; ext = "csv"; }
+  if (format === "csv") { const rows = [["name","artist","type","url"], ...playlist.trackIds.map(item => [item.name || "",item.artist || "",item.type || "",item.type === "youtube" && item.videoId ? "https://www.youtube.com/watch?v=" + item.videoId : item.embedUrl || ""])]; content = rows.map(row => row.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(",")).join("\n"); mime = "text/csv;charset=utf-8"; ext = "csv"; }
   else { content = JSON.stringify({schema:"sonora-playlist-v1",exportedAt:new Date().toISOString(),playlist:{name:playlist.name,trackIds:playlist.trackIds.filter(item => item.type !== "local" || !item.url)}},null,2); mime = "application/json"; ext = "json"; }
   const url = URL.createObjectURL(new Blob([content],{type:mime})); const link=document.createElement("a"); link.href=url; link.download=playlist.name.replace(/[^a-z0-9_-]/gi,"-")+"."+ext; link.click(); URL.revokeObjectURL(url); toast("Playlist exportada como "+ext.toUpperCase());
 }
@@ -386,7 +386,7 @@ async function askSonora(message) {
     $("ai-status").innerHTML = "<i class='status-warning'></i> " + (error.name === "AbortError" ? "Tiempo de espera agotado" : "Revisa la conexión con Gemini");
   } finally {
     clearTimeout(timeoutId);
-    $("ai-send").disabled = false;
+    updateAiCredits();
     box.scrollTop = box.scrollHeight;
   }
 }
@@ -498,9 +498,9 @@ window.addEventListener("sonora:auth-state", (event) => {
   const title = $("account-title");
   const description = $("account-description");
   const signOut = $("google-sign-out");
-  if (button) button.textContent = user ? (user.isAnonymous ? "Invitado" : (user.displayName || user.email || "Mi cuenta")).slice(0, 22) : "Iniciar sesión";
+  if (button) button.textContent = user ? (user.displayName || (user.isAnonymous ? "Invitado" : user.email) || "Mi cuenta").slice(0, 22) : "Iniciar sesión";
   if (title) title.textContent = user ? "Tu cuenta está conectada" : "Elige cómo entrar";
-  if (description) description.textContent = user ? (user.isAnonymous ? "Estás usando una sesión de invitado. Tus datos no se sincronizan entre dispositivos." : "Sesión iniciada como " + (user.email || user.displayName) + ". Tus playlists se sincronizan con Firestore.") : "Conecta tu cuenta para sincronizar tus playlists.";
+  if (description) description.textContent = user ? (user.isAnonymous ? "Sesión de invitado: " + (user.displayName || "Sonora Guest") + ". Guarda tus listas en esta cuenta." : "Sesión iniciada como " + (user.email || user.displayName) + ". Tus playlists se sincronizan con Firestore.") : "Conecta tu cuenta para sincronizar tus playlists.";
   if (signOut) signOut.classList.toggle("hidden", !user);
   document.querySelectorAll("[data-auth-provider], #email-auth-form, #guest-sign-in, #auth-help, #email-auth-toggle").forEach((el) => el.classList.toggle("hidden", !!user));
 });
