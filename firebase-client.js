@@ -57,10 +57,7 @@
       return provider;
     }
     if (providerId === "github") return new firebaseAuth.GithubAuthProvider();
-    if (providerId === "facebook") return new firebaseAuth.FacebookAuthProvider();
-    if (providerId === "twitter") return new firebaseAuth.TwitterAuthProvider();
-    if (providerId === "yahoo") return new firebaseAuth.YahooAuthProvider();
-    const oauthIds = { apple: "apple.com", microsoft: "microsoft.com" };
+    const oauthIds = { microsoft: "microsoft.com" };
     if (oauthIds[providerId]) return new firebaseAuth.OAuthProvider(oauthIds[providerId]);
     throw new Error("Proveedor no disponible en esta versión.");
   }
