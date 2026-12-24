@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090b0a">
+<meta name="description" content="Estado y diagnóstico de los servicios de Sonora AI.">
+<title>Estado del servicio — Sonora AI</title>
+<style>
+:root{color-scheme:dark;--bg:#090b0a;--panel:#111713;--panel2:#171f19;--line:#28332b;--text:#f4f7f4;--muted:#9aa69c;--green:#a5ef69;--yellow:#f5ca68;--red:#ff7777;--gray:#aab3ac}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#1b2b1c 0,transparent 55%),var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+a{color:inherit}.wrap{width:min(900px,calc(100% - 32px));margin:0 auto;padding:34px 0 60px}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:42px}.brand{font-size:23px;font-weight:850;letter-spacing:-1px;text-decoration:none}.brand small{color:var(--green);font-size:13px}.back{color:var(--muted);text-decoration:none}.back:hover{color:var(--green)}
+.eyebrow{color:var(--green);font-size:11px;font-weight:800;letter-spacing:2px}.hero h1{font-size:clamp(34px,7vw,52px);line-height:1.05;letter-spacing:-2px;margin:10px 0}.hero p{color:var(--muted);margin:0}
+.overall{margin:28px 0 18px;padding:23px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(135deg,#17221a,#101511);display:flex;align-items:center;gap:17px}.orb{width:15px;height:15px;border-radius:50%;background:var(--gray);box-shadow:0 0 18px currentColor;flex:none}.overall h2{font-size:20px;margin:0}.overall p{margin:3px 0 0;color:var(--muted)}.overall.operational .orb{background:var(--green);color:var(--green)}.overall.degraded .orb{background:var(--yellow);color:var(--yellow)}.overall.down .orb{background:var(--red);color:var(--red)}
+.section-head{display:flex;justify-content:space-between;align-items:center;margin:30px 0 12px}.section-head h2{font-size:17px;margin:0}.refresh{border:1px solid var(--line);border-radius:9px;background:var(--panel2);color:var(--text);padding:9px 13px;cursor:pointer}.refresh:hover{border-color:var(--green)}.refresh:disabled{opacity:.5;cursor:wait}
+.list{display:grid;gap:10px}.item{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:16px 18px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 14px}.item h3{font-size:15px;margin:0}.item p{font-size:13px;color:var(--muted);margin:4px 0 0}.meta{display:flex;align-items:center;gap:10px}.pill{font-size:11px;font-weight:800;border-radius:30px;padding:5px 9px;background:#263029;color:var(--gray);white-space:nowrap}.pill.operational{background:#1c3020;color:var(--green)}.pill.degraded{background:#342c19;color:var(--yellow)}.pill.down{background:#381e20;color:var(--red)}.pill.unknown{background:#252b27;color:var(--gray)}.latency{font-size:12px;color:var(--muted);text-align:right;grid-column:2;grid-row:2}
+.note{margin-top:20px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;color:var(--muted);font-size:13px}.foot{margin-top:32px;color:var(--muted);font-size:12px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.loading{color:var(--muted);padding:22px;text-align:center}
+@media(max-width:560px){.top{margin-bottom:32px}.overall{align-items:flex-start}.item{padding:14px}.meta{grid-column:1/-1;grid-row:2;justify-content:flex-start}.latency{grid-column:1/-1;grid-row:3;text-align:left}.section-head{align-items:flex-start}}
+</style>
+</head>
+<body>
+<main class="wrap">
+<header class="top"><a class="brand" href="/">sonora <small>AI</small></a><a class="back" href="/">← Volver a Sonora</a></header>
+<section class="hero"><span class="eyebrow">SONORA · SYSTEM STATUS</span><h1>Estado del servicio</h1><p>Diagnóstico de disponibilidad de Sonora y sus proveedores conectados.</p></section>
+<section id="overall" class="overall degraded" aria-live="polite"><span class="orb"></span><div><h2 id="overall-title">Comprobando servicios…</h2><p id="overall-message">Consultando los componentes de Sonora.</p></div></section>
+<div class="section-head"><h2>Componentes</h2><button class="refresh" id="refresh" type="button">↻ Actualizar</button></div>
+<section id="checks" class="list" aria-live="polite"><div class="loading">Cargando diagnóstico…</div></section>
+<div class="note">Las comprobaciones no consumen créditos de Sonora AI. Gemini y Groq se consultan desde el servidor; sus claves privadas nunca se muestran. Firebase comprueba la configuración y la disponibilidad de Authentication, pero no verifica los datos de cada cuenta o playlist.</div>
+<footer class="foot"><span id="updated">Última comprobación: pendiente</span><span>Actualización automática cada 60 segundos</span></footer>
+</main>
+<script>
+const labels={operational:"Operativo",degraded:"Degradado",down:"Caído",unknown:"No comprobado"};
+const titles={operational:"Todos los servicios comprobados funcionan",degraded:"Algunos servicios necesitan atención",down:"Hay servicios que no responden"};
+function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function render(data){
+ const state=data.overall||"unknown";const panel=document.getElementById("overall");panel.className="overall "+state;
+ document.getElementById("overall-title").textContent=titles[state]||"Estado no disponible";
+ document.getElementById("overall-message").textContent=state==="operational"?"Los componentes comprobados están respondiendo correctamente.":state==="down"?"Uno o más componentes no responden correctamente.":"Hay componentes sin configurar o con respuestas inesperadas.";
+ const checks=Array.isArray(data.checks)?data.checks:[];
+ document.getElementById("checks").innerHTML=checks.map(item=>'<article class="item"><div><h3>'+esc(item.name)+'</h3><p>'+esc(item.message)+'</p></div><div class="meta"><span class="pill '+esc(item.status)+'">'+esc(labels[item.status]||"Desconocido")+'</span></div><div class="latency">'+(Number.isFinite(item.latency)?esc(item.latency)+" ms":"—")+'</div></article>').join("")||'<div class="loading">No hay datos de diagnóstico.</div>';
+ document.getElementById("updated").textContent="Última comprobación: "+new Date(data.checkedAt||Date.now()).toLocaleString();
+}
+async function refresh(){
+ const button=document.getElementById("refresh");button.disabled=true;button.textContent="Comprobando…";
+ try{const response=await fetch("/api/status",{cache:"no-store"});const data=await response.json();if(!response.ok)throw new Error(data.error||"No se pudo consultar el estado.");render(data);}
+ catch(error){document.getElementById("overall").className="overall down";document.getElementById("overall-title").textContent="No se pudo obtener el diagnóstico";document.getElementById("overall-message").textContent=error.message;document.getElementById("checks").innerHTML='<div class="loading">El endpoint de estado no está disponible. Inténtalo de nuevo.</div>';document.getElementById("updated").textContent="Última comprobación: "+new Date().toLocaleString();}
+ finally{button.disabled=false;button.textContent="↻ Actualizar";}
+}
+document.getElementById("refresh").addEventListener("click",refresh);refresh();setInterval(refresh,60000);
+</script>
+</body></html>
