@@ -18,6 +18,10 @@ let shuffleOn = false;
 let repeatOn = false;
 let toastTimer;
 let chatHistory = [];
+const AI_DAILY_LIMIT = 20;
+const aiUsageKey = "sonora-ai-usage-" + new Date().toISOString().slice(0, 10);
+function aiCreditsUsed() { return Number(localStorage.getItem(aiUsageKey) || 0); }
+function updateAiCredits() { const left = Math.max(0, AI_DAILY_LIMIT - aiCreditsUsed()); const el = $("ai-credits"); if (el) el.textContent = left ? left + " de " + AI_DAILY_LIMIT + " créditos disponibles hoy (este navegador)" : "No tienes créditos de Sonora AI por hoy. Vuelve mañana."; const send = $("ai-send"); if (send) send.disabled = left === 0; }
 
 function toast(message) {
   const el = $("toast");
@@ -131,6 +135,14 @@ function renderPlaylists() {
     };
   });
 }
+function exportPlaylist(format) {
+  const playlist = playlists.find(item => item.id === currentPlaylistId); if (!playlist) return;
+  let content, mime, ext;
+  if (format === "csv") { const rows = [["name","artist","type","url"], ...playlist.trackIds.map(item => [item.name || "",item.artist || "",item.type || "",item.type === "youtube" && item.videoId ? "https://www.youtube.com/watch?v=" + item.videoId : item.embedUrl || ""])]; content = rows.map(row => row.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(",")).join("\\n"); mime = "text/csv;charset=utf-8"; ext = "csv"; }
+  else { content = JSON.stringify({schema:"sonora-playlist-v1",exportedAt:new Date().toISOString(),playlist:{name:playlist.name,trackIds:playlist.trackIds.filter(item => item.type !== "local" || !item.url)}},null,2); mime = "application/json"; ext = "json"; }
+  const url = URL.createObjectURL(new Blob([content],{type:mime})); const link=document.createElement("a"); link.href=url; link.download=playlist.name.replace(/[^a-z0-9_-]/gi,"-")+"."+ext; link.click(); URL.revokeObjectURL(url); toast("Playlist exportada como "+ext.toUpperCase());
+}
+function importPlaylistFile(file) { if(!file)return; const reader=new FileReader(); reader.onload=()=>{try{const data=JSON.parse(String(reader.result||"{}"));const src=data.playlist||data;if(!src||typeof src.name!=="string"||!Array.isArray(src.trackIds))throw new Error("Formato de playlist no válido.");const items=src.trackIds.filter(x=>x&&["youtube","spotify","catalog","local"].includes(x.type)&&typeof x.name==="string").map(x=>({...x,id:x.id||crypto.randomUUID?.()||String(Date.now()+Math.random()),url:undefined}));playlists.push({id:crypto.randomUUID?.()||String(Date.now()),name:src.name.slice(0,40),trackIds:items});savePlaylists();toast("Playlist importada. Los archivos locales deben reimportarse.");}catch(e){toast(e.message||"No se pudo importar la playlist.");}$("playlist-import-file").value="";};reader.readAsText(file);}
 function renderPlaylistDetail() {
   const playlist = playlists.find((item) => item.id === currentPlaylistId);
   if (!playlist) { showView("library"); return; }
@@ -143,8 +155,9 @@ function renderPlaylistDetail() {
   }
   list.innerHTML = playlist.trackIds.map((item, index) => {
     const source = item.type === "local" ? "Archivo local" : item.type === "youtube" ? "YouTube" : item.type === "spotify" ? "Spotify" : "Catálogo Sonora";
+    const thumb = item.type === "youtube" && item.videoId ? '<img src="https://i.ytimg.com/vi/' + encodeURIComponent(item.videoId) + '/hqdefault.jpg" alt="" loading="lazy">' : item.coverUrl ? '<img src="' + escapeHtml(item.coverUrl) + '" alt="" loading="lazy">' : "♫";
     return '<div class="track-row"><span class="track-index">' + (index + 1) +
-      '</span><div class="track-thumb">♫</div><div class="track-name"><strong>' + escapeHtml(item.name) +
+      '</span><div class="track-thumb">' + thumb + '</div><div class="track-name"><strong>' + escapeHtml(item.name) +
       '</strong><span>' + source + '</span></div><span class="track-duration">' + source +
       '</span><button class="track-play" data-play-playlist="' + index + '" aria-label="Reproducir">▶</button><button class="track-play" data-remove-playlist="' + index + '" aria-label="Quitar">×</button></div>';
   }).join("");
@@ -235,7 +248,7 @@ function openExternalPlayer(item) {
   const frame = $("source-dialog-frame");
   $("source-dialog-title").textContent = item.name;
   if (item.type === "youtube") {
-    frame.innerHTML = '<iframe title="Reproductor oficial de YouTube" width="100%" height="260" src="https://www.youtube.com/embed/' +
+    frame.innerHTML = '<iframe title="Reproductor oficial de YouTube" width="100%" height="260" src="https://www.youtube-nocookie.com/embed/' +
       encodeURIComponent(item.videoId) + '?autoplay=1&rel=0" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>';
   } else if (item.type === "spotify") {
     frame.innerHTML = '<iframe title="Reproductor oficial de Spotify" style="border:0;border-radius:12px" src="' +
@@ -349,11 +362,12 @@ async function askSonora(message) {
   $("ai-send").disabled = true;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 40000);
+  if (aiCreditsUsed() >= AI_DAILY_LIMIT) { pending.textContent = "No tienes créditos de Sonora AI por hoy. Vuelve mañana para recibir otros 20 créditos."; updateAiCredits(); $("ai-send").disabled = false; return; }
   try {
     const response = await fetch("/api/ai", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message, history: chatHistory.slice(-10) }),
+      body: JSON.stringify({ message, history: chatHistory.slice(-10), model: $("ai-model")?.value || "gemini-2.5-flash" }),
       signal: controller.signal
     });
     const raw = await response.text();
@@ -362,6 +376,7 @@ async function askSonora(message) {
     if (!response.ok) throw new Error((data.error || "No se pudo conectar con Sonora AI.") + (data.details ? " · " + data.details : ""));
     if (!data.reply) throw new Error("Sonora AI no recibió una respuesta. Inténtalo de nuevo.");
     pending.textContent = data.reply;
+    localStorage.setItem(aiUsageKey, String(aiCreditsUsed() + 1)); updateAiCredits();
     chatHistory.push({ role: "user", text: message }, { role: "model", text: data.reply });
     chatHistory = chatHistory.slice(-12);
   } catch (error) {
@@ -394,6 +409,10 @@ bind("search-input", "focus", () => showView("search"));
 bind("search-input", "input", (event) => { showView("search"); renderSearch(event.target.value); });
 bind("playlist-back", "click", () => showView("library"));
 bind("playlist-add-link", "click", addExternalLink);
+bind("playlist-export-json", "click", () => exportPlaylist("json"));
+bind("playlist-export-csv", "click", () => exportPlaylist("csv"));
+bind("playlist-import", "click", () => $("playlist-import-file")?.click());
+bind("playlist-import-file", "change", event => importPlaylistFile(event.target.files?.[0]));
 bind("close-external-player", "click", () => {
   $("external-player-wrap")?.classList.add("hidden");
   if ($("external-player")) $("external-player").innerHTML = "";
@@ -430,6 +449,8 @@ bind("progress", "input", (event) => {
 });
 bind("volume", "input", (event) => { if (audio) audio.volume = Number(event.target.value); });
 if (audio) audio.volume = 0.8;
+bind("ai-model", "change", () => toast("Modelo seleccionado: " + $("ai-model").selectedOptions[0].text));
+updateAiCredits();
 bind("ai-form", "submit", (event) => {
   event.preventDefault();
   const input = $("ai-input");
