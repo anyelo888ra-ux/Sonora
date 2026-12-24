@@ -19,6 +19,10 @@ let repeatOn = false;
 let toastTimer;
 let chatHistory = [];
 const AI_DAILY_LIMIT = 20;
+const recapKey = "sonora-recap-plays";
+function recapHistory(){try{return JSON.parse(localStorage.getItem(recapKey)||"[]")}catch{return []}}
+function recordPlay(track){const now=new Date();if(now.getFullYear()!==2027)return;const history=recapHistory();history.push({name:String(track.name||"Sin título").slice(0,120),artist:String(track.artist||"Desconocido").slice(0,100),at:now.toISOString(),type:track.type||"local"});localStorage.setItem(recapKey,JSON.stringify(history.slice(-5000)));}
+function renderRecap(){const history=recapHistory().filter(x=>new Date(x.at).getFullYear()===2027);const unlocked=new Date()>=new Date("2028-01-01T00:00:00");const msg=$("recap-message");if(msg)msg.textContent=unlocked?"¡Tu año musical está aquí! Estas son las estadísticas guardadas en este navegador durante 2027.":"Sonora Recap 2027 se desbloqueará el 1 de enero de 2028. Escucha música durante 2027 para ir creando tus estadísticas.";const status=$("recap-status");if(status)status.textContent=unlocked?"Disponible":"Se desbloquea en 2028";const artists=new Set(history.map(x=>x.artist).filter(Boolean));const songs=new Set(history.map(x=>x.name));if($("recap-plays"))$("recap-plays").textContent=history.length;if($("recap-artists"))$("recap-artists").textContent=artists.size;if($("recap-tracks"))$("recap-tracks").textContent=songs.size;}
 const aiUsageKey = "sonora-ai-usage-" + new Date().toISOString().slice(0, 10);
 function aiCreditsUsed() { return Number(localStorage.getItem(aiUsageKey) || 0); }
 function updateAiCredits() { const left = Math.max(0, AI_DAILY_LIMIT - aiCreditsUsed()); const el = $("ai-credits"); if (el) el.textContent = left ? left + " de " + AI_DAILY_LIMIT + " créditos disponibles hoy (este navegador)" : "No tienes créditos de Sonora AI por hoy. Vuelve mañana."; const send = $("ai-send"); if (send) send.disabled = left === 0; }
@@ -40,7 +44,7 @@ function timeLabel(seconds) {
   return Math.floor(seconds / 60) + ":" + Math.floor(seconds % 60).toString().padStart(2, "0");
 }
 function showView(view) {
-  ["home", "library", "search", "catalog", "ai", "playlist-detail"].forEach((name) => {
+  ["home", "library", "search", "catalog", "ai", "recap", "playlist-detail"].forEach((name) => {
     const el = $(name + "-view");
     if (el) el.classList.toggle("hidden", name !== view);
   });
@@ -53,6 +57,7 @@ function showView(view) {
   if (view === "search" && $("search-input")) renderSearch($("search-input").value);
   if (view === "catalog") loadSonoraCatalog();
   if (view === "ai" && $("ai-input")) $("ai-input").focus();
+  if (view === "recap") renderRecap();
   if (view === "playlist-detail") renderPlaylistDetail();
 }
 function addFiles(fileList) {
@@ -212,6 +217,8 @@ function parseExternalLink(raw) {
   try { url = new URL(raw.trim()); } catch { return null; }
   const host = url.hostname.replace(/^www\./, "");
   if (host === "youtu.be" || host === "youtube.com" || host === "m.youtube.com" || host === "music.youtube.com") {
+    const listId = url.searchParams.get("list");
+    if (listId && /^[a-zA-Z0-9_-]{8,80}$/.test(listId) && !url.searchParams.get("v")) return { id: "yt-list-" + listId, type: "youtube-playlist", name: "Playlist de YouTube", artist: "YouTube", listId, embedUrl: "https://www.youtube-nocookie.com/embed/videoseries?list=" + encodeURIComponent(listId) };
     let videoId = "";
     if (host === "youtu.be") videoId = url.pathname.slice(1).split("/")[0];
     else if (url.pathname === "/watch") videoId = url.searchParams.get("v") || "";
@@ -247,9 +254,9 @@ function addExternalLink() {
 function openExternalPlayer(item) {
   const frame = $("source-dialog-frame");
   $("source-dialog-title").textContent = item.name;
-  if (item.type === "youtube") {
-    frame.innerHTML = '<iframe title="Reproductor oficial de YouTube" width="100%" height="260" src="https://www.youtube-nocookie.com/embed/' +
-      encodeURIComponent(item.videoId) + '?autoplay=1&rel=0" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>';
+  if (item.type === "youtube" || item.type === "youtube-playlist") {
+    const source = item.type === "youtube-playlist" ? item.embedUrl : "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(item.videoId) + "?autoplay=1&rel=0";
+    frame.innerHTML = '<iframe title="Reproductor oficial de YouTube" width="100%" height="260" src="' + escapeHtml(source) + '" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>';
   } else if (item.type === "spotify") {
     frame.innerHTML = '<iframe title="Reproductor oficial de Spotify" style="border:0;border-radius:12px" src="' +
       escapeHtml(item.embedUrl) + '" width="100%" height="352" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>';
@@ -260,7 +267,7 @@ function playPlaylistItem(index) {
   const playlist = playlists.find((item) => item.id === currentPlaylistId);
   const item = playlist?.trackIds[index];
   if (!item) return;
-  if (item.type === "youtube" || item.type === "spotify") { openExternalPlayer(item); return; }
+  if (item.type === "youtube" || item.type === "youtube-playlist" || item.type === "spotify") { openExternalPlayer(item); return; }
   const localIndex = tracks.findIndex((track) => track.id === item.id);
   if (localIndex < 0) { toast("Vuelve a importar ese archivo local para reproducirlo."); return; }
   playTrack(localIndex);
@@ -268,7 +275,8 @@ function playPlaylistItem(index) {
 function playTrack(index) {
   const track = tracks[index];
   if (!track) return;
-  if (track.type !== "local" && !(track.type === "catalog" && track.url)) { openExternalPlayer(track); return; }
+  if (track.type !== "local" && !(track.type === "catalog" && track.url)) { openExternalPlayer(track); recordPlay(track); return; }
+  recordPlay(track);
   currentIndex = index;
   audio.src = track.url;
   audio.play().then(updatePlayer).catch(() => toast("No se pudo reproducir este archivo."));
@@ -362,12 +370,12 @@ async function askSonora(message) {
   $("ai-send").disabled = true;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 40000);
-  if (aiCreditsUsed() >= AI_DAILY_LIMIT) { pending.textContent = "No tienes créditos de Sonora AI por hoy. Vuelve mañana para recibir otros 20 créditos."; updateAiCredits(); $("ai-send").disabled = false; return; }
+  if (aiCreditsUsed() >= AI_DAILY_LIMIT) { clearTimeout(timeoutId); pending.textContent = "No tienes créditos de Sonora AI. Vuelve mañana para recibir otros 20 créditos."; updateAiCredits(); $("ai-send").disabled = false; return; }
   try {
     const response = await fetch("/api/ai", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message, history: chatHistory.slice(-10), model: $("ai-model")?.value || "gemini-2.5-flash" }),
+      body: JSON.stringify({ message, history: chatHistory.slice(-10), selection: $("ai-model")?.value || "gemini:gemini-3.5-flash-lite" }),
       signal: controller.signal
     });
     const raw = await response.text();
@@ -510,3 +518,4 @@ bind("forward", "click", () => showView("library"));
 renderLibrary();
 renderTracks();
 renderPlaylists();
+renderRecap();
