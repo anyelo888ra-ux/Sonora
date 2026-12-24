@@ -11,6 +11,8 @@ function bind(id, event, handler) {
 const audio = $("audio");
 const filesInput = $("audio-files");
 let tracks = [];
+let catalogItems = [];
+let currentArtistName = "";
 let playlists = JSON.parse(localStorage.getItem("sonora-playlists") || "[]");
 let currentIndex = -1;
 let currentPlaylistId = null;
@@ -44,7 +46,7 @@ function timeLabel(seconds) {
   return Math.floor(seconds / 60) + ":" + Math.floor(seconds % 60).toString().padStart(2, "0");
 }
 function showView(view) {
-  ["home", "library", "search", "catalog", "radio", "ai", "recap", "playlist-detail"].forEach((name) => {
+  ["home", "library", "search", "catalog", "radio", "ai", "recap", "playlist-detail", "artist-detail"].forEach((name) => {
     const el = $(name + "-view");
     if (el) el.classList.toggle("hidden", name !== view);
   });
@@ -60,6 +62,7 @@ function showView(view) {
   if (view === "ai" && $("ai-input")) $("ai-input").focus();
   if (view === "recap") renderRecap();
   if (view === "playlist-detail") renderPlaylistDetail();
+  if (view === "artist-detail") renderArtistDetail();
 }
 function addFiles(fileList) {
   const selected = [...fileList].filter((file) => file.type.startsWith("audio/"));
@@ -310,7 +313,27 @@ function previousTrack() {
   if (audio.currentTime > 3) { audio.currentTime = 0; return; }
   if (tracks.length) playTrack((currentIndex - 1 + tracks.length) % tracks.length);
 }
-async function loadSonoraCatalog() {
+function renderArtistDetail() {
+  const name = currentArtistName;
+  const items = catalogItems.filter(item => String(item.artist || "Artista independiente").trim() === name);
+  $("artist-detail-name").textContent = name || "Artista";
+  $("artist-detail-count").textContent = items.length + " canción(es) en el catálogo Sonora";
+  const cover = items.find(item => item.coverUrl)?.coverUrl;
+  $("artist-detail-cover").innerHTML = cover ? '<img src="' + escapeHtml(cover) + '" alt="Imagen de ' + escapeHtml(name) + '">' : "♫";
+  $("artist-detail-description").textContent = "Música publicada por " + name + " en el catálogo de Sonora.";
+  const list = $("artist-detail-tracks");
+  list.innerHTML = items.map((item,index) => '<div class="track-row"><span class="track-index">' + (index+1) + '</span><div class="track-thumb">♫</div><div class="track-name"><strong>' + escapeHtml(item.title) + '</strong><span>' + escapeHtml(item.album || item.genre || "Sonora") + '</span></div><span class="track-duration">SONORA</span>' + (item.audioUrl ? '<button class="track-play" data-artist-play="' + escapeHtml(item.id) + '">▶</button>' : '<span></span>') + '</div>').join("") || '<div class="empty-state compact-empty">Este artista todavía no tiene canciones publicadas.</div>';
+  list.querySelectorAll("[data-artist-play]").forEach(button => button.addEventListener("click", () => {
+    const item = items.find(entry => entry.id === button.dataset.artistPlay);
+    if (!item?.audioUrl) return;
+    const track = {id:item.id,type:"catalog",name:item.title,artist:item.artist || name,url:item.audioUrl,duration:0,favorite:false};
+    tracks = tracks.filter(existing => existing.id !== track.id);
+    tracks.push(track);
+    playTrack(tracks.length-1);
+  }));
+}
+bind("artist-detail-back", "click", () => showView("catalog"));
+\nasync function loadSonoraCatalog() {
   const grid = $("catalog-grid");
   const status = $("catalog-status");
   if (!grid) return;
@@ -321,10 +344,32 @@ async function loadSonoraCatalog() {
   }
   try {
     const items = await window.sonoraCloud.getCatalog();
+    catalogItems = items;
     if (!items.length) {
       grid.innerHTML = '<div class="empty-state compact-empty"><span>♫</span><h3>El catálogo está comenzando</h3><p>Pronto habrá canciones propias o con licencia para Sonora.</p></div>';
       if (status) status.textContent = "0 canciones publicadas";
       return;
+    }
+    const artistGroups = new Map();
+    items.forEach(item => {
+      const name = String(item.artist || "Artista independiente").trim();
+      if (!artistGroups.has(name)) artistGroups.set(name, []);
+      artistGroups.get(name).push(item);
+    });
+    const artistGrid = $("catalog-artists");
+    if (artistGrid) {
+      artistGrid.innerHTML = [...artistGroups.entries()].map(([name, songs]) => {
+        const cover = songs.find(song => song.coverUrl)?.coverUrl;
+        return '<button class="artist-card" data-artist-name="' + escapeHtml(name) + '">' +
+          '<span class="artist-avatar">' + (cover ? '<img src="' + escapeHtml(cover) + '" alt="" loading="lazy">' : '♫') + '</span>' +
+          '<strong>' + escapeHtml(name) + '</strong><small>' + songs.length + ' canción(es)</small></button>';
+      }).join("");
+      artistGrid.querySelectorAll("[data-artist-name]").forEach(button => {
+        button.addEventListener("click", () => {
+          currentArtistName = button.dataset.artistName;
+          showView("artist-detail");
+        });
+      });
     }
     grid.innerHTML = items.map((item) => '<article class="catalog-track"><div class="catalog-cover">' +
       (item.coverUrl ? '<img src="' + escapeHtml(item.coverUrl) + '" alt="Portada de ' + escapeHtml(item.title) + '" loading="lazy">' : '♫') +
