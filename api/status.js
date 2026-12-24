@@ -59,7 +59,7 @@ export default async function handler(req, res) {
 
   const config = firebaseConfig.config;
   const firebaseAuth = config
-    ? await checkHttp("Firebase Authentication", "https://identitytoolkit.googleapis.com/v1/projects/" + encodeURIComponent(config.projectId) + "/config?key=" + encodeURIComponent(config.apiKey), [200], {}, "Firebase Authentication responde.")
+    ? await checkHttp("Firebase Authentication", "https://identitytoolkit.googleapis.com/v1/projects?key=" + encodeURIComponent(config.apiKey) + "&projectNumber=" + encodeURIComponent(config.messagingSenderId || ""), [200], {}, "Firebase Authentication responde.")
     : result("Firebase Authentication", "unknown", null, "No se pudo comprobar sin la configuración de Firebase.");
 
   const geminiKey = process.env.GEMINI_API_KEY;
