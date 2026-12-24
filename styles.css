@@ -35,3 +35,6 @@
 .guest-button{width:100%;border:1px solid #39463b;border-radius:9px;margin-top:10px}
 .auth-help{font-size:10px;line-height:1.5;color:#89958b;margin-top:12px}
 @media(max-width:520px){.auth-provider-grid{grid-template-columns:1fr 1fr}.account-dialog-card{padding:22px}}
+
+/* Sonora enhancements */
+.ai-settings{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px;font-size:11px;color:#bdc9bf}.ai-settings select{background:#101711;color:#eef4ef;border:1px solid #465448;border-radius:8px;padding:9px 12px}.ai-credits{color:var(--green);font-weight:700}.track-thumb img{width:100%;height:100%;object-fit:cover;border-radius:6px}.detail-actions{flex-wrap:wrap}.detail-actions .text-button{font-size:11px}
