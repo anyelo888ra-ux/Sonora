@@ -255,7 +255,7 @@ function playPlaylistItem(index) {
 function playTrack(index) {
   const track = tracks[index];
   if (!track) return;
-  if (track.type !== "local") { openExternalPlayer(track); return; }
+  if (track.type !== "local" && !(track.type === "catalog" && track.url)) { openExternalPlayer(track); return; }
   currentIndex = index;
   audio.src = track.url;
   audio.play().then(updatePlayer).catch(() => toast("No se pudo reproducir este archivo."));
