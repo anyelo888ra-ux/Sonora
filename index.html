@@ -7,7 +7,11 @@
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css"><script src="app.js" defer></script>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js" defer></script>
+  <script src="firebase-client.js" defer></script><script src="app.js" defer></script>
 </head>
 <body>
 <div class="app-shell">
@@ -16,6 +20,7 @@
     <nav class="main-nav" aria-label="Navegación principal">
       <button class="nav-item active" data-view="home"><span class="nav-icon">⌂</span>Inicio</button>
       <button class="nav-item" data-view="search"><span class="nav-icon">⌕</span>Buscar</button>
+      <button class="nav-item" data-view="catalog"><span class="nav-icon">♫</span>Catálogo Sonora</button>
       <button class="nav-item" data-view="ai"><span class="nav-icon">✳</span>Sonora AI</button>
     </nav>
     <section class="library">
@@ -29,7 +34,7 @@
     <header class="topbar">
       <div class="history-buttons"><button class="round-button" id="back" aria-label="Atrás">‹</button><button class="round-button" id="forward" aria-label="Adelante">›</button></div>
       <label class="search-box"><span>⌕</span><input id="search-input" type="search" placeholder="¿Qué quieres escuchar?" autocomplete="off"></label>
-      <div class="top-actions"><button class="upload-button" id="upload-top">＋ <span>Importar música</span></button><button class="avatar" title="Sonora AI">S</button></div>
+      <div class="top-actions"><button class="upload-button" id="upload-top">＋ <span>Importar música</span></button><button class="account-button" id="account-button" type="button">Iniciar sesión</button></div>
     </header>
     <div class="content-scroll" id="content">
       <section class="welcome-section" id="home-view">
@@ -43,6 +48,7 @@
       </div></section>
       <section class="section-block library-view hidden" id="library-view"><div class="section-heading"><div><span class="eyebrow">TU COLECCIÓN</span><h2>Biblioteca</h2></div><button class="primary-button compact" id="library-add">＋ Añadir música</button></div><div class="track-list" id="track-list"><div class="empty-state"><span>♫</span><h3>Aún no hay canciones</h3><p>Selecciona archivos de audio para llenar tu biblioteca.</p><button class="primary-button" id="empty-import">Importar canciones</button></div></div><div class="playlist-section"><div class="section-heading"><h2>Tus playlists</h2><button class="see-all" id="playlist-add-inline">＋ Crear</button></div><div id="playlist-grid" class="playlist-grid"></div></div></section>
       <section class="section-block playlist-detail-view hidden" id="playlist-detail-view"><div class="section-heading"><div><span class="eyebrow">TU COLECCIÓN</span><h2 id="playlist-detail-title">Playlist</h2><p class="muted" id="playlist-detail-count"></p></div><div class="detail-actions"><button class="text-button" id="playlist-back">← Biblioteca</button><button class="primary-button compact" id="playlist-add-link">＋ Añadir enlace</button></div></div><div class="track-list" id="playlist-detail-tracks"></div><div class="external-player-wrap hidden" id="external-player-wrap"><div class="external-player-heading"><strong id="external-player-title">Reproductor externo</strong><button class="text-button" id="close-external-player">Cerrar ×</button></div><div id="external-player"></div></div></section>
+      <section class="section-block catalog-view hidden" id="catalog-view"><div class="section-heading"><div><span class="eyebrow">MÚSICA AUTORIZADA</span><h2>Catálogo Sonora</h2></div><span class="catalog-soon" id="catalog-status">Cargando catálogo…</span></div><p class="muted">Música publicada por Sonora o disponible con autorización. Las canciones externas siguen usando sus reproductores oficiales.</p><div class="catalog-grid" id="catalog-grid"><div class="empty-state compact-empty">Conectando con el catálogo…</div></div></section>
       <section class="section-block search-view hidden" id="search-view"><div class="section-heading"><div><span class="eyebrow">DESCUBRE</span><h2>Buscar en tu música</h2></div></div><p class="muted">Busca canciones y artistas de tu biblioteca.</p><div class="track-list" id="search-results"></div></section>
       <section class="section-block ai-view hidden" id="ai-view"><div class="ai-hero"><span class="eyebrow">TU ASISTENTE MUSICAL</span><h2>Hola, soy <em>Sonora AI.</em></h2><p>Puedo ayudarte a descubrir música, pensar nombres para playlists y organizar tus ideas musicales.</p><span class="ai-status" id="ai-status"><i></i> Asistente preparado · Gemini</span></div><div class="chat-panel"><div class="chat-messages" id="ai-messages" aria-live="polite"><div class="chat-bubble assistant"><strong>Sonora AI</strong><p>¡Hola! 🎶 Estoy aquí para ayudarte con tu universo musical. ¿Qué te gustaría escuchar o crear?</p></div></div><form id="ai-form" class="ai-form"><input id="ai-input" maxlength="1500" placeholder="Pregúntame por música o playlists..." autocomplete="off" required><button class="primary-button" id="ai-send" type="submit">Enviar ↑</button></form><p class="ai-disclaimer">Conectado a Google Gemini mediante una clave privada guardada en el servidor.</p></div></section>
       <section class="section-block story-section"><span class="eyebrow">UNIVERSO SONORA · HISTORIA FICTICIA</span><h2>Un equipo, tres proyectos.</h2><div class="credits-grid"><div><strong>NEXUS.AI</strong><span>El centro de inteligencia y coordinación del ecosistema.</span></div><div><strong>NEXUS-chan</strong><span>La compañera virtual que puede acompañar las sesiones y la música.</span></div><div><strong>Sonora AI</strong><span>El espacio independiente para escuchar, organizar y descubrir música.</span></div><div><strong>DeepAI Fake</strong><span>Personaje retirado de la historia tras su eliminación en la simulación. XD</span></div></div></section>
@@ -55,6 +61,7 @@
   <div class="player-center"><div class="player-controls"><button class="control-button" id="shuffle" title="Aleatorio">⤨</button><button class="control-button" id="previous" title="Anterior">Ⅱ‹</button><button class="play-button" id="play" title="Reproducir">▶</button><button class="control-button" id="next" title="Siguiente">›Ⅱ</button><button class="control-button" id="repeat" title="Repetir">↻</button></div><div class="progress-row"><span id="current-time">0:00</span><input id="progress" type="range" min="0" max="100" value="0" aria-label="Progreso"><span id="duration">0:00</span></div></div>
   <div class="player-extra"><span>◖</span><input id="volume" type="range" min="0" max="1" step="0.01" value="0.8" aria-label="Volumen"></div>
 </footer>
+<dialog id="account-dialog"><div class="dialog-card"><button class="dialog-close" id="account-dialog-close" aria-label="Cerrar">×</button><span class="eyebrow">TU CUENTA SONORA</span><h2 id="account-title">Sincroniza tu música</h2><p id="account-description">Inicia sesión con Google para guardar tus playlists en la nube.</p><button class="primary-button" id="google-sign-in" type="button">Continuar con Google</button><button class="text-button hidden" id="google-sign-out" type="button">Cerrar sesión</button></div></dialog>
 <input type="file" id="audio-files" accept="audio/*" multiple hidden><audio id="audio" preload="metadata"></audio><div class="toast" id="toast" role="status" aria-live="polite"></div>
 <dialog id="source-player-dialog" class="source-player-dialog"><div class="dialog-card"><button class="dialog-close" id="source-dialog-close" aria-label="Cerrar">×</button><span class="eyebrow">REPRODUCTOR EXTERNO</span><h2 id="source-dialog-title">Reproduciendo</h2><div id="source-dialog-frame"></div><p class="credits-note">El contenido se reproduce en el reproductor oficial de su plataforma.</p></div></dialog>
 <dialog id="playlist-dialog"><form method="dialog" class="dialog-card" id="playlist-form"><button class="dialog-close" value="cancel" aria-label="Cerrar">×</button><span class="eyebrow">NUEVA COLECCIÓN</span><h2>Crear playlist</h2><p>Ponle un nombre a tu nueva lista.</p><input id="playlist-name" maxlength="40" placeholder="Mi playlist" required><div class="dialog-actions"><button class="text-button" value="cancel">Cancelar</button><button class="primary-button" id="create-playlist" value="default">Crear playlist</button></div></form></dialog>
