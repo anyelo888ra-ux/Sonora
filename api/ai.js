@@ -6,7 +6,9 @@ export default async function handler(req, res) {
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
-    return res.status(503).json({ error: "GEMINI_API_KEY no está configurada en el servidor." });
+    return res.status(503).json({
+      error: "Falta configurar GEMINI_API_KEY en las variables de entorno de Vercel."
+    });
   }
 
   const message = typeof req.body?.message === "string" ? req.body.message.trim() : "";
@@ -20,36 +22,64 @@ export default async function handler(req, res) {
     .map(item => ({ role: item.role, parts: [{ text: item.text.slice(0, 1500) }] }));
   contents.push({ role: "user", parts: [{ text: message }] });
 
-  const model = process.env.SONORA_AI_MODEL || "gemini-3.8-flash";
-  try {
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": apiKey
-        },
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [{ text: "Eres Sonora AI, el asistente musical de Sonora AI. Responde en español, de forma amable, breve y útil. Ayuda a descubrir géneros, artistas, organizar playlists y explicar funciones de Sonora. No afirmes que puedes reproducir o buscar en catálogos externos si no tienes una integración real. Respeta derechos de autor: no proporciones letras extensas ni prometas acceso no autorizado a música." }]
-          },
-          contents,
-          generationConfig: { temperature: 0.8, maxOutputTokens: 700 }
-        })
-      }
-    );
+  const model = (process.env.SONORA_AI_MODEL || "gemini-3.8-flash").replace(/^models\//, "");
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
-    const data = await response.json();
+  try {
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey
+      },
+      body: JSON.stringify({
+        systemInstruction: {
+          parts: [{
+            text: "Eres Sonora AI, el asistente musical de Sonora AI. Responde en español, de forma amable, breve y útil. Ayuda a descubrir géneros, artistas, organizar playlists y explicar funciones de Sonora. No afirmes que puedes reproducir o buscar en catálogos externos si no tienes una integración real. Respeta los derechos de autor."
+          }]
+        },
+        contents,
+        generationConfig: { maxOutputTokens: 700 }
+      })
+    });
+
+    const raw = await response.text();
+    let data = {};
+    try { data = raw ? JSON.parse(raw) : {}; } catch { data = {}; }
+
     if (!response.ok) {
-      console.error("Gemini API error:", response.status, data?.error?.status || "unknown");
-      return res.status(502).json({ error: "Google Gemini no pudo responder. Revisa el modelo, la clave y la cuota de tu proyecto." });
+      const googleMessage = data?.error?.message || "Google no proporcionó detalles.";
+      const googleStatus = data?.error?.status || String(response.status);
+      console.error("Gemini API error:", response.status, googleStatus, googleMessage);
+      return res.status(502).json({
+        error: "Google Gemini rechazó la solicitud.",
+        details: googleMessage,
+        providerStatus: googleStatus,
+        model
+      });
     }
-    const reply = data?.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("").trim();
-    if (!reply) return res.status(502).json({ error: "Gemini devolvió una respuesta vacía." });
+
+    const reply = data?.candidates?.[0]?.content?.parts
+      ?.map(part => part.text || "")
+      .join("")
+      .trim();
+
+    if (!reply) {
+      const reason = data?.promptFeedback?.blockReason || data?.candidates?.[0]?.finishReason || "sin contenido";
+      console.error("Gemini returned no text:", reason);
+      return res.status(502).json({
+        error: "Gemini no devolvió texto.",
+        details: String(reason),
+        model
+      });
+    }
+
     return res.status(200).json({ reply });
   } catch (error) {
     console.error("Sonora AI request failed:", error?.message || "unknown");
-    return res.status(500).json({ error: "No se pudo conectar con el servicio de IA." });
+    return res.status(500).json({
+      error: "No se pudo conectar con Google Gemini.",
+      details: error?.message || "Error de red del servidor."
+    });
   }
 }
