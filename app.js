@@ -347,21 +347,30 @@ async function askSonora(message) {
   box.append(pending);
   box.scrollTop = box.scrollHeight;
   $("ai-send").disabled = true;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 40000);
   try {
     const response = await fetch("/api/ai", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message, history: chatHistory.slice(-10) })
+      body: JSON.stringify({ message, history: chatHistory.slice(-10) }),
+      signal: controller.signal
     });
-    const data = await response.json();
+    const raw = await response.text();
+    let data = {};
+    try { data = raw ? JSON.parse(raw) : {}; } catch { throw new Error("El servidor devolvió una respuesta no válida. Inténtalo de nuevo."); }
     if (!response.ok) throw new Error((data.error || "No se pudo conectar con Sonora AI.") + (data.details ? " · " + data.details : ""));
+    if (!data.reply) throw new Error("Sonora AI no recibió una respuesta. Inténtalo de nuevo.");
     pending.textContent = data.reply;
     chatHistory.push({ role: "user", text: message }, { role: "model", text: data.reply });
     chatHistory = chatHistory.slice(-12);
   } catch (error) {
-    pending.textContent = error.message;
-    $("ai-status").innerHTML = "<i class='status-warning'></i> Revisa la configuración del servidor";
+    pending.textContent = error.name === "AbortError"
+      ? "La respuesta tardó demasiado. Comprueba la conexión o inténtalo otra vez."
+      : (error.message || "No se pudo conectar con Sonora AI.");
+    $("ai-status").innerHTML = "<i class='status-warning'></i> " + (error.name === "AbortError" ? "Tiempo de espera agotado" : "Revisa la conexión con Gemini");
   } finally {
+    clearTimeout(timeoutId);
     $("ai-send").disabled = false;
     box.scrollTop = box.scrollHeight;
   }
@@ -431,12 +440,32 @@ bind("ai-form", "submit", (event) => {
 });
 bind("account-button", "click", () => $("account-dialog")?.showModal());
 bind("account-dialog-close", "click", () => $("account-dialog")?.close());
-bind("google-sign-in", "click", async () => {
-  try {
-    await window.sonoraCloud?.signIn();
-  } catch (error) {
-    toast(error.message || "No se pudo iniciar sesión con Google.");
-  }
+document.querySelectorAll("[data-auth-provider]").forEach((button) => {
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    try { await window.sonoraCloud?.signIn(button.dataset.authProvider); }
+    catch (error) { toast(error.message || "No se pudo iniciar sesión. Comprueba que el proveedor esté habilitado en Firebase."); }
+    finally { button.disabled = false; }
+  });
+});
+bind("email-auth-form", "submit", async (event) => {
+  event.preventDefault();
+  const email = $("auth-email").value.trim();
+  const password = $("auth-password").value;
+  const createAccount = $("email-auth-submit").dataset.mode === "create";
+  try { await window.sonoraCloud?.signInEmail(email, password, createAccount); }
+  catch (error) { toast(error.message || "No se pudo acceder con ese correo."); }
+});
+bind("email-auth-toggle", "click", () => {
+  const creating = $("email-auth-submit").dataset.mode !== "create";
+  $("email-auth-submit").dataset.mode = creating ? "create" : "login";
+  $("email-auth-submit").textContent = creating ? "Crear cuenta" : "Iniciar sesión";
+  $("email-auth-toggle").textContent = creating ? "Ya tengo una cuenta" : "Crear una cuenta nueva";
+  $("auth-password").autocomplete = creating ? "new-password" : "current-password";
+});
+bind("guest-sign-in", "click", async () => {
+  try { await window.sonoraCloud?.signInGuest(); }
+  catch (error) { toast(error.message || "No se pudo crear la sesión de invitado. Habilita Anónimo en Firebase."); }
 });
 bind("google-sign-out", "click", async () => {
   try { await window.sonoraCloud?.signOut(); $("account-dialog")?.close(); }
@@ -447,14 +476,14 @@ window.addEventListener("sonora:auth-state", (event) => {
   const button = $("account-button");
   const title = $("account-title");
   const description = $("account-description");
-  const signIn = $("google-sign-in");
   const signOut = $("google-sign-out");
-  if (button) button.textContent = user ? (user.displayName || user.email || "Mi cuenta").slice(0, 22) : "Iniciar sesión";
-  if (title) title.textContent = user ? "Tu cuenta está conectada" : "Sincroniza tu música";
-  if (description) description.textContent = user ? "Sesión iniciada como " + (user.email || user.displayName) + ". Tus playlists se sincronizan con Firestore." : "Inicia sesión con Google para guardar tus playlists en la nube.";
-  if (signIn) signIn.classList.toggle("hidden", !!user);
+  if (button) button.textContent = user ? (user.isAnonymous ? "Invitado" : (user.displayName || user.email || "Mi cuenta")).slice(0, 22) : "Iniciar sesión";
+  if (title) title.textContent = user ? "Tu cuenta está conectada" : "Elige cómo entrar";
+  if (description) description.textContent = user ? (user.isAnonymous ? "Estás usando una sesión de invitado. Tus datos no se sincronizan entre dispositivos." : "Sesión iniciada como " + (user.email || user.displayName) + ". Tus playlists se sincronizan con Firestore.") : "Conecta tu cuenta para sincronizar tus playlists.";
   if (signOut) signOut.classList.toggle("hidden", !user);
+  document.querySelectorAll("[data-auth-provider], #email-auth-form, #guest-sign-in, #auth-help, #email-auth-toggle").forEach((el) => el.classList.toggle("hidden", !!user));
 });
+
 bind("back", "click", () => showView("home"));
 bind("forward", "click", () => showView("library"));
 renderLibrary();
