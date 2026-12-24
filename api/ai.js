@@ -13,7 +13,7 @@ export default async function handler(req, res) {
     if (provider === "groq") {
       const key = process.env.GROQ_API_KEY;
       if (!key) return res.status(503).json({ error: "Groq no está configurado. Añade GROQ_API_KEY en Vercel." });
-      const allowed = new Set(["llama-3.3-70b-versatile","llama-3.1-8b-instant","openai/gpt-oss-120b"]);
+      const allowed = new Set(["openai/gpt-oss-120b","openai/gpt-oss-20b","qwen/qwen3.8-27b"]);
       if (!allowed.has(model)) return res.status(400).json({ error: "Modelo Groq no permitido." });
       const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
