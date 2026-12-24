@@ -391,7 +391,7 @@ async function askSonora(message) {
     pending.textContent = error.name === "AbortError"
       ? "La respuesta tardó demasiado. Comprueba la conexión o inténtalo otra vez."
       : (error.message || "No se pudo conectar con Sonora AI.");
-    $("ai-status").innerHTML = "<i class='status-warning'></i> " + (error.name === "AbortError" ? "Tiempo de espera agotado" : "Revisa la conexión con Gemini");
+    $("ai-status").innerHTML = "<i class='status-warning'></i> " + (error.name === "AbortError" ? "Tiempo de espera agotado" : "Revisa la conexión del proveedor de IA");
   } finally {
     clearTimeout(timeoutId);
     updateAiCredits();
