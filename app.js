@@ -40,7 +40,8 @@ function showView(view) {
     const el = $(name + "-view");
     if (el) el.classList.toggle("hidden", name !== view);
   });
-  const recentSection = $("recent-section");\n  if (recentSection) recentSection.classList.toggle("hidden", view !== "home");
+  const recentSection = $("recent-section");
+  if (recentSection) recentSection.classList.toggle("hidden", view !== "home");
   document.querySelectorAll(".nav-item").forEach((button) => {
     button.classList.toggle("active", button.dataset.view === view);
   });
