@@ -36,7 +36,7 @@ function timeLabel(seconds) {
   return Math.floor(seconds / 60) + ":" + Math.floor(seconds % 60).toString().padStart(2, "0");
 }
 function showView(view) {
-  ["home", "library", "search", "ai", "playlist-detail"].forEach((name) => {
+  ["home", "library", "search", "catalog", "ai", "playlist-detail"].forEach((name) => {
     const el = $(name + "-view");
     if (el) el.classList.toggle("hidden", name !== view);
   });
@@ -47,6 +47,7 @@ function showView(view) {
   });
   if (view === "library") { renderTracks(); renderPlaylists(); }
   if (view === "search" && $("search-input")) renderSearch($("search-input").value);
+  if (view === "catalog") loadSonoraCatalog();
   if (view === "ai" && $("ai-input")) $("ai-input").focus();
   if (view === "playlist-detail") renderPlaylistDetail();
 }
@@ -160,6 +161,7 @@ function renderPlaylistDetail() {
 }
 function savePlaylists() {
   localStorage.setItem("sonora-playlists", JSON.stringify(playlists));
+  if (window.sonoraCloud?.savePlaylists) window.sonoraCloud.savePlaylists(playlists).catch((error) => console.warn("Sonora cloud sync:", error));
   renderPlaylists();
   renderLibrary();
 }
@@ -286,6 +288,53 @@ function previousTrack() {
   if (audio.currentTime > 3) { audio.currentTime = 0; return; }
   if (tracks.length) playTrack((currentIndex - 1 + tracks.length) % tracks.length);
 }
+async function loadSonoraCatalog() {
+  const grid = $("catalog-grid");
+  const status = $("catalog-status");
+  if (!grid) return;
+  if (!window.sonoraCloud?.getCatalog) {
+    grid.innerHTML = '<div class="empty-state compact-empty">El catálogo estará disponible cuando Firebase esté conectado.</div>';
+    if (status) status.textContent = "Sin conexión";
+    return;
+  }
+  try {
+    const items = await window.sonoraCloud.getCatalog();
+    if (!items.length) {
+      grid.innerHTML = '<div class="empty-state compact-empty"><span>♫</span><h3>El catálogo está comenzando</h3><p>Pronto habrá canciones propias o con licencia para Sonora.</p></div>';
+      if (status) status.textContent = "0 canciones publicadas";
+      return;
+    }
+    grid.innerHTML = items.map((item) => '<article class="catalog-track"><div class="catalog-cover">' +
+      (item.coverUrl ? '<img src="' + escapeHtml(item.coverUrl) + '" alt="Portada de ' + escapeHtml(item.title) + '" loading="lazy">' : '♫') +
+      '</div><div class="catalog-track-info"><strong>' + escapeHtml(item.title) + '</strong><span>' +
+      escapeHtml(item.artist || "Artista independiente") + (item.album ? " · " + escapeHtml(item.album) : "") +
+      '</span><small>' + escapeHtml(item.genre || "Sonora") + '</small></div>' +
+      (item.audioUrl ? '<button class="primary-button compact" data-catalog-play="' + escapeHtml(item.id) + '">▶ Escuchar</button>' : '') +
+      '</article>').join("");
+    grid.querySelectorAll("[data-catalog-play]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const item = items.find((entry) => entry.id === button.dataset.catalogPlay);
+        if (!item?.audioUrl) return;
+        const catalogTrack = { id: item.id, type: "catalog", name: item.title, artist: item.artist || "Sonora", url: item.audioUrl, duration: 0, favorite: false };
+        tracks = tracks.filter((track) => track.id !== catalogTrack.id);
+        tracks.push(catalogTrack);
+        playTrack(tracks.length - 1);
+      });
+    });
+    if (status) status.textContent = items.length + " canciones";
+  } catch (error) {
+    console.error("Sonora catalog:", error);
+    grid.innerHTML = '<div class="empty-state compact-empty">No se pudo cargar el catálogo. Comprueba la conexión de Firebase.</div>';
+    if (status) status.textContent = "Error de conexión";
+  }
+}
+window.addEventListener("sonora:cloud-playlists", (event) => {
+  if (!Array.isArray(event.detail)) return;
+  playlists = event.detail;
+  localStorage.setItem("sonora-playlists", JSON.stringify(playlists));
+  renderPlaylists();
+  renderLibrary();
+});
 async function askSonora(message) {
   const box = $("ai-messages");
   const user = document.createElement("div");
@@ -379,6 +428,32 @@ bind("ai-form", "submit", (event) => {
   if (!message) return;
   input.value = "";
   askSonora(message);
+});
+bind("account-button", "click", () => $("account-dialog")?.showModal());
+bind("account-dialog-close", "click", () => $("account-dialog")?.close());
+bind("google-sign-in", "click", async () => {
+  try {
+    await window.sonoraCloud?.signIn();
+  } catch (error) {
+    toast(error.message || "No se pudo iniciar sesión con Google.");
+  }
+});
+bind("google-sign-out", "click", async () => {
+  try { await window.sonoraCloud?.signOut(); $("account-dialog")?.close(); }
+  catch (error) { toast(error.message || "No se pudo cerrar sesión."); }
+});
+window.addEventListener("sonora:auth-state", (event) => {
+  const user = event.detail;
+  const button = $("account-button");
+  const title = $("account-title");
+  const description = $("account-description");
+  const signIn = $("google-sign-in");
+  const signOut = $("google-sign-out");
+  if (button) button.textContent = user ? (user.displayName || user.email || "Mi cuenta").slice(0, 22) : "Iniciar sesión";
+  if (title) title.textContent = user ? "Tu cuenta está conectada" : "Sincroniza tu música";
+  if (description) description.textContent = user ? "Sesión iniciada como " + (user.email || user.displayName) + ". Tus playlists se sincronizan con Firestore." : "Inicia sesión con Google para guardar tus playlists en la nube.";
+  if (signIn) signIn.classList.toggle("hidden", !!user);
+  if (signOut) signOut.classList.toggle("hidden", !user);
 });
 bind("back", "click", () => showView("home"));
 bind("forward", "click", () => showView("library"));
